@@ -1,0 +1,6 @@
+{
+  "name": "JARVIS",
+  "description": "Fast, client-side voice assistant with a particle-morphing orb, Telugu/English/Hindi speech, robotic voice synthesis, on-device phone controls, and bring-your-own Gemini API key.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

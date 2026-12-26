@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#06050a;overflow:hidden;color-scheme:dark}
+canvas{display:block;width:100%;height:100%}
+#chips{position:fixed;top:6%;left:0;right:0;display:flex;justify-content:center;gap:8px}
+#chips b{font:700 11px monospace;letter-spacing:2px;padding:7px 13px;border-radius:20px;border:1px solid #221f2a;color:#6a6575}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="chips"><b>LISTENING</b><b>THINKING</b><b>SPEAKING</b></div>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d'),chips=[...document.querySelectorAll('#chips b')];
+const N=5000,COL={listening:[255,184,107],thinking:[167,139,250],speaking:[255,143,211]},NAMES=['listening','thinking','speaking'];
+const rnd=[...Array(N)].map(()=>Math.random()*2-1);
+let W,H,S,R,cx,cy,T=0,demo=true,cur='listening',prev='listening',tc=-9,level=.2,cap=null,capKey=-1;
+function size(){const p=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*p;cv.height=H*p;g.setTransform(p,0,0,p,0,0);S=Math.min(W,H*.62);R=S*.25;cx=W/2;cy=H*.37;cap=null;capKey=-1}
+addEventListener('resize',size);size();
+const go=s=>{if(s!==cur){prev=cur;cur=s;tc=T}};
+const ease=k=>k<.5?2*k*k:1-2*(1-k)*(1-k);
+
+// Calls for the Android app (the first call ends demo mode)
+window.setState=s=>{demo=false;go(s)};
+window.setLevel=v=>{demo=false;level=v};
+window.say=(text,isUser)=>{demo=false;cap=layout(text,isUser,T,1e9)};
+
+// Writes [x,y,z,alpha] of dot i for a shape into o
+function shape(s,i,o){
+ const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=i*2.399963+T*.35;
+ let x=r*Math.cos(a),z=r*Math.sin(a),yy=y;
+ if(s==='band'){const q=Math.round(y*2.4)/2.4,w=.65+.6*Math.abs(Math.sin(q*5+2)),c=Math.cos(a),n=Math.sin(a);
+  o[0]=c*w*1.05;o[1]=q*.7+.07*Math.sin(i*.7);o[2]=n*w*.6;o[3]=.35;return}
+ if(s==='thinking'){const u=Math.floor(i/20)/250*Math.PI*2,v=(i%20)/19-.5,
+  p=1+.45*Math.cos(3*u+T*.5),tip=Math.pow(Math.max(0,Math.cos(u)),16)*.55,
+  w=.75*Math.abs(Math.sin(1.5*u+T*.8)),m=3*u+T*1.2;
+  let X=p*Math.cos(2*u)*.8+tip+Math.cos(2*u)*Math.cos(m)*v*w,
+      Y=p*Math.sin(2*u)*.55+Math.sin(2*u)*Math.cos(m)*v*w,
+      Z=.45*Math.sin(3*u)+Math.sin(m)*v*w;
+  const k=Math.sin(T*.6)*.35,c=Math.cos(k),n=Math.sin(k);
+  o[0]=(X*c-Z*n)*.95;o[1]=Y*.95;o[2]=X*n+Z*c;o[3]=Math.abs(v)>.45?.8:.34;return}
+ const rim=1-Math.abs(z);
+ if(s==='listening'){const j=1+rnd[i]*.06+level*.07,
+  lit=Math.pow(Math.max(0,x*Math.cos(T*.5)+y*Math.sin(T*.5)),3),stripe=.6+.4*Math.sin(16*(x+y)+T*3);
+  o[0]=x*j;o[1]=y*j;o[2]=z*j;o[3]=(.12+.3*rim*rim+.55*lit)*stripe;return}
+ const d=blob(x,y,z),hi=Math.pow(Math.max(0,x*.6-y*.8),3);
+ o[0]=x*d;o[1]=yy*d;o[2]=z*d;
+ o[3]=(.2+.9*rim*rim*rim+.5*hi)*(Math.abs(y-.05)<.1&&Math.sin(T*1.7)>.4?.55:1);
+}
+function blob(x,y,z){return 1+(.025+.09*level)*(.55*Math.sin(2.1*x+T*2.3)+.4*Math.sin(2.7*y-T*1.9)+.4*Math.sin(2.3*z+T*2.9))}
+
+function layout(text,user,t0,end){
+ const fs=S*.055,font='600 '+fs+'px system-ui,sans-serif';g.font=font;
+ const sp=g.measureText(' ').width,lines=[[]];let lw=0;
+ for(const s of text.split(' ')){const w=g.measureText(s).width;if(lw+w>S*.72&&lines.at(-1).length){lines.push([]);lw=0}lines.at(-1).push({s,w});lw+=w+sp}
+ const words=[];
+ lines.forEach((l,n)=>{let x=cx-(l.reduce((a,b)=>a+b.w+sp,0)-sp)/2;
+  for(const o of l){o.x=x;o.y=cy+R+H*.13+n*fs*1.3;x+=o.w+sp;if(!user)o.pts=sample(o,fs,font);words.push(o)}});
+ return{words,user,t0,end,font}
+}
+function sample(o,fs,font){
+ const c=document.createElement('canvas'),h=c.getContext('2d'),W0=Math.ceil(o.w)+4,H0=Math.ceil(fs*1.5);
+ c.width=W0;c.height=H0;h.font=font;h.fillStyle='#fff';h.fillText(o.s,2,fs);
+ const d=h.getImageData(0,0,W0,H0).data,all=[];
+ for(let p=3;p<d.length;p+=4)if(d[p]>128)all.push([(p>>2)%W0-2,Math.floor((p>>2)/W0)-fs]);
+ return[...Array(Math.min(130,all.length))].map(()=>{const q=all[Math.random()*all.length|0];
+  return[o.x+q[0],o.y+q[1],cx+(Math.random()-.5)*R*1.4,cy+R*(1.05+Math.random()*.35)]})
+}
+function captions(){
+ if(!cap||T>cap.end)return;g.font=cap.font;g.textAlign='left';
+ const age=T-cap.t0,step=cap.user?.2:.24,last=Math.floor(age/step),
+  fade=Math.max(0,Math.min(1,(cap.end-T)/.35,(cap.words.length*step+2.5-age)/.5));
+ cap.words.forEach((w,i)=>{
+  const k=(age-i*step)/.3;if(k<0)return;
+  if(!cap.user&&k<1){g.fillStyle='rgba(255,255,255,.85)';const e=ease(k);
+   for(const p of w.pts)g.fillRect(p[2]+(p[0]-p[2])*e,p[3]+(p[1]-p[3])*e,1.4,1.4)}
+  g.globalAlpha=fade*(cap.user?Math.min(1,k):Math.max(0,Math.min(1,(k-.6)/.4)));
+  g.fillStyle=cap.user?(i===last?'#f3d3ae':'#9c8266'):(i===last?'#fff':'#9d99a3');
+  g.fillText(w.s,w.x,w.y);g.globalAlpha=1})
+}
+
+// Preview only (before the app makes a call): tap a chip to see that state. No sample video plays.
+function preview(){level=cur==='thinking'?0:cur==='speaking'?.25+.55*Math.abs(Math.sin(T*7)*Math.sin(T*2.3)):.15+.1*Math.sin(T*2)}
+chips.forEach((c,i)=>c.onclick=()=>{if(demo)go(NAMES[i])});
+
+const A=[0,0,0,0],B=[0,0,0,0];
+function frame(ms){
+ T=ms/1000;if(demo)preview();
+ const k=Math.min(1,(T-tc)/.55),e=ease(k);
+ const col=COL[cur].map((v,i)=>Math.round(COL[prev][i]+(v-COL[prev][i])*e)),rgb=col.join(',');
+ const band=k<1&&(cur==='thinking'||prev==='thinking');
+ const from=band&&k>=.5?'band':prev,to=band&&k<.5?'band':cur,m=ease(band?(k*2)%1:k);
+ const M=k>=1?1:m;
+ g.globalCompositeOperation='source-over';g.fillStyle='#06050a';g.fillRect(0,0,W,H);
+ let gr=g.createRadialGradient(cx,cy,0,cx,cy,R*2.1);gr.addColorStop(0,'rgba('+rgb+',.13)');gr.addColorStop(1,'rgba('+rgb+',0)');
+ g.fillStyle=gr;g.fillRect(0,0,W,H);
+ if(cur==='speaking'&&k>.6){const q=(k-.6)/.4;g.beginPath();
+  for(let i=0;i<=120;i++){const a=i/120*6.2832,x=Math.cos(a),y=Math.sin(a),d=blob(x,y,0)*R;g.lineTo(cx+x*d,cy+y*d)}
+  g.fillStyle='rgba(70,26,62,'+.5*q+')';g.fill();g.strokeStyle='rgba('+rgb+','+.6*q+')';g.lineWidth=1.3;
+  g.shadowColor='rgb('+rgb+')';g.shadowBlur=12;g.stroke();g.shadowBlur=0}
+ g.globalCompositeOperation='lighter';g.fillStyle='rgb('+rgb+')';
+ for(let i=0;i<N;i++){
+  shape(to,i,B);
+  if(M<1){shape(from,i,A);for(let j=0;j<4;j++)B[j]=A[j]+(B[j]-A[j])*M}
+  const p=1+B[2]*.12;g.globalAlpha=Math.max(0,Math.min(1,B[3]));
+  g.fillRect(cx+B[0]*R*p,cy+B[1]*R*p,1.3,1.3)}
+ g.globalAlpha=1;g.globalCompositeOperation='source-over';
+ captions();
+ chips.forEach((b,i)=>{const on=NAMES[i]===cur,c='rgb('+COL[cur]+')';
+  b.style.color=on?c:'';b.style.borderColor=on?c:'';b.style.boxShadow=on?'0 0 14px '+c:'none'});
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame);
+</script></body></html>

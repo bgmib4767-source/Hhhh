@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JARVIS</string>
+    <string name="shortcut_listen_short">Listen</string>
+    <string name="shortcut_listen_long">Talk to JARVIS</string>
+    <string name="notif_channel_name">JARVIS Background Listening</string>
+    <string name="notif_channel_desc">Shows while JARVIS listens in the background for wake words.</string>
+</resources>
